@@ -2,13 +2,12 @@ import os, ssl, sys
 from email.message import EmailMessage
 import smtplib
 from dotenv import load_dotenv
-# from openai import OpenAI
-import requests
+from google import genai
+from google.genai import types
+from websockets import client
 
 load_dotenv()
-# client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-# API_URL = "https://api-inference.huggingface.co/models/facebook/bart-large-cnn"
-API_URL = "https://api-inference.huggingface.co/models/apple/FastVLM-7B"
+client = genai.Client()
 SENDER_EMAIL = os.getenv("SENDER_EMAIL")
 SENDER_APP_PASSWORD = os.getenv("SENDER_APP_PASSWORD")
 
@@ -25,20 +24,17 @@ Constraints:
 - Keep it clear, concise, and actionable.
 - End with a polite sign-off (no fancy quotes).
 Return only the email body (no subject line).
+- keep regards with my first name -Sahil
 """
-    # prompt = f"""Write a short, professional, and polite email to my manager.
-    # Subject: Sick Leave Request
-    # Content: I am not feeling well and would like to request a sick leave for tomorrow.
-    # Output only the email text with a subject line and body.
-    # """
-    payload = {"inputs": prompt.strip()}
-    headers = {"Authorization": f"Bearer {os.getenv('HF_TOKEN')}"}
-    response = requests.post(API_URL, headers=headers, json=payload)
 
-    print("Status code:", response.status_code)
-    print("Raw response:", response.text)  # see what API returned
-    print("Response:", response.json()[0]['summary_text'])
-    return response.json()[0]['summary_text'].strip()
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            thinking_config=types.ThinkingConfig(thinking_budget=0) # Disables thinking
+        )
+    )
+    return response.text
 
 def send_email_smtp(to_email: str, subject: str, body: str,
                     smtp_host: str = "smtp.gmail.com", smtp_port: int = 465):
@@ -65,7 +61,7 @@ def main():
     subject = input("Subject: ").strip()
     recipient_name = input("Recipient name (optional): ").strip()
     tone = input("Tone [professional/friendly/urgent] (default professional): ").strip() or "professional"
-    goal = input("What should this email achieve? (one line): ").strip()
+    goal = input("What should this email achieve? (write in one line): ").strip()
 
     print("\nDrafting email...")
     body = draft_email(subject=subject, goal=goal, recipient_name=recipient_name, tone=tone)
